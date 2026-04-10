@@ -1,0 +1,24 @@
+# Personal / local state — MUST NOT BE COMMITTED
+*.jsonl
+!tests/fixtures/*.jsonl
+token_usage.jsonl
+.last_token_usage.json
+.claude/
+C--Users-*/
+qhCredentials.json
+
+# Launchers with hardcoded paths (allowlist generic ones in scripts/)
+*.bat
+!scripts/*.bat
+
+# Build artifacts
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.pyz

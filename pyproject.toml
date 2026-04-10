@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "claude-cockpit"
+version = "0.1.0"
+description = "The missing cockpit for Claude Code's 1M context window. Real-time. Zero dependencies. Actually beautiful."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [{ name = "ShreyasSomnathe" }]
+keywords = ["claude", "claude-code", "context-window", "monitor", "dashboard", "llm"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ShreyasSomnathe/claude-cockpit"
+Issues = "https://github.com/ShreyasSomnathe/claude-cockpit/issues"
+
+[project.scripts]
+claude-cockpit = "claude_cockpit.__main__:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.1", "playwright>=1.40"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["claude_cockpit"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
