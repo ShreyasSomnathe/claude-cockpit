@@ -60,3 +60,29 @@ class SessionSnapshot:
         d = asdict(self)
         d["started_at"] = self.started_at.isoformat()
         return d
+
+
+def max_context_for(model: str) -> int:
+    """Detect the context window size from a model identifier.
+
+    1M if the model is Opus 4.6 or explicitly tagged [1m], else 200k (current
+    Anthropic default for Sonnet/Haiku).
+    """
+    if not model:
+        return 200_000
+    m = model.lower()
+    if "[1m]" in m or "opus-4-6" in m:
+        return 1_000_000
+    return 200_000
+
+
+def zone_for(pct: float) -> Zone:
+    """Map a context-usage percentage (0.0-1.0+) to a zone label."""
+    y, o, r = ZONE_THRESHOLDS
+    if pct < y:
+        return "green"
+    if pct < o:
+        return "yellow"
+    if pct < r:
+        return "orange"
+    return "red"
