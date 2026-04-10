@@ -15,6 +15,13 @@ from typing import List
 from . import demo as demo_mod
 from .core import SessionSnapshot, discover_sessions
 
+# Windows consoles default to cp1252; force UTF-8 so block glyphs render
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+
 RESET = "\033[0m"
 BOLD = "\033[1m"
 DIM = "\033[2m"
