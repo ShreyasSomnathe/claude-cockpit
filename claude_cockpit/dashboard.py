@@ -60,9 +60,9 @@ def run(args: argparse.Namespace) -> None:
     handler = make_handler(src)
     server = HTTPServer(("127.0.0.1", args.port), handler)
     url = f"http://localhost:{args.port}"
-    print(f"  claude-cockpit")
+    print("  claude-cockpit")
     print(f"  {url}")
-    print(f"  Ctrl+C to stop\n")
+    print("  Ctrl+C to stop\n")
     if not args.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
