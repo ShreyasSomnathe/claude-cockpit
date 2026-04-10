@@ -1,5 +1,7 @@
 """Tests for claude_cockpit.core."""
 
+import json
+import os
 from pathlib import Path
 
 from claude_cockpit import core
@@ -68,3 +70,39 @@ class TestParseTranscript:
         stats = core.parse_transcript("nope")
         assert stats.assistant_turns == 0
         assert stats.latest_context == 0
+
+
+class TestIsPidAlive:
+    def test_current_process_is_alive(self):
+        assert core.is_pid_alive(os.getpid()) is True
+
+    def test_nonexistent_pid_is_dead(self):
+        assert core.is_pid_alive(0) is False
+
+
+class TestDiscoverSessions:
+    def test_returns_empty_when_no_sessions_dir(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(core.paths, "sessions_dir", lambda: tmp_path / "nope")
+        assert core.discover_sessions() == []
+
+    def test_builds_snapshot_from_session_file(self, tmp_path, monkeypatch):
+        sessions = tmp_path / "sessions"
+        sessions.mkdir()
+        session_file = sessions / "sess_0001.json"
+        session_file.write_text(json.dumps({
+            "sessionId": "sess_0001",
+            "pid": os.getpid(),
+            "startedAt": 1700000000000,
+            "cwd": "/tmp/example",
+        }))
+
+        monkeypatch.setattr(core.paths, "sessions_dir", lambda: sessions)
+        monkeypatch.setattr(core.paths, "find_transcript", lambda sid: None)
+
+        snapshots = core.discover_sessions()
+        assert len(snapshots) == 1
+        snap = snapshots[0]
+        assert snap.session_id == "sess_0001"
+        assert snap.is_alive is True
+        assert snap.zone == "green"
+        assert snap.context_pct == 0.0

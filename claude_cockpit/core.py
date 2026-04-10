@@ -159,3 +159,90 @@ def parse_transcript(session_id: str) -> TranscriptStats:
         last_activity=last_activity,
         latest_context=latest,
     )
+
+
+def is_pid_alive(pid: int) -> bool:
+    """Cross-platform PID liveness check.
+
+    Unix: os.kill(pid, 0) — raises OSError if the process doesn't exist.
+    Windows: tasklist /FI "PID eq N" — parses the output.
+    """
+    if pid <= 0:
+        return False
+    if sys.platform == "win32":
+        try:
+            result = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+                capture_output=True, text=True, timeout=5,
+            )
+            return str(pid) in result.stdout
+        except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except (ProcessLookupError, PermissionError):
+        return False
+    except OSError:
+        return False
+
+
+def discover_sessions(include_dead: bool = False) -> List[SessionSnapshot]:
+    """Scan ~/.claude/sessions/*.json and build a SessionSnapshot per live session.
+
+    Args:
+        include_dead: if True, include sessions whose PID is no longer running.
+    """
+    snapshots: List[SessionSnapshot] = []
+    sdir = paths.sessions_dir()
+    if not sdir.exists():
+        return snapshots
+
+    for sf in sdir.glob("*.json"):
+        try:
+            with open(sf, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            continue
+
+        sid = data.get("sessionId", "")
+        pid = int(data.get("pid", 0) or 0)
+        started_ms = data.get("startedAt", 0) or 0
+        if not sid:
+            continue
+
+        alive = is_pid_alive(pid)
+        if not alive and not include_dead:
+            continue
+
+        stats = parse_transcript(sid)
+        max_ctx = max_context_for(stats.model)
+        latest = stats.latest_context
+        pct = (latest / max_ctx) if max_ctx else 0.0
+        zone = zone_for(pct)
+        started_at = datetime.fromtimestamp(started_ms / 1000, tz=timezone.utc)
+
+        snapshots.append(SessionSnapshot(
+            session_id=sid,
+            pid=pid,
+            started_at=started_at,
+            is_alive=alive,
+            model=stats.model,
+            turns=stats.assistant_turns,
+            user_turns=stats.user_turns,
+            input_tokens=stats.input_tokens,
+            output_tokens=stats.output_tokens,
+            cache_read_tokens=stats.cache_read_tokens,
+            cache_creation_tokens=stats.cache_creation_tokens,
+            total_tokens=(
+                stats.input_tokens + stats.output_tokens
+                + stats.cache_read_tokens + stats.cache_creation_tokens
+            ),
+            latest_context=latest,
+            max_context=max_ctx,
+            context_pct=round(pct, 4),
+            zone=zone,
+        ))
+
+    snapshots.sort(key=lambda s: s.context_pct, reverse=True)
+    return snapshots
