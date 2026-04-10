@@ -43,3 +43,28 @@ class TestZoneFor:
 
     def test_red_over_one(self):
         assert core.zone_for(1.5) == "red"
+
+
+FIXTURE_DIR = Path(__file__).parent / "fixtures"
+
+
+class TestParseTranscript:
+    def test_sums_usage_across_turns(self, monkeypatch):
+        transcript = FIXTURE_DIR / "sample_session.jsonl"
+        monkeypatch.setattr(core.paths, "find_transcript", lambda sid: transcript)
+
+        stats = core.parse_transcript("anything")
+        assert stats.assistant_turns == 3
+        assert stats.user_turns == 3
+        assert stats.input_tokens == 100 + 150 + 200
+        assert stats.output_tokens == 50 + 75 + 100
+        assert stats.cache_read_tokens == 0 + 300 + 600
+        assert stats.cache_creation_tokens == 200 + 0 + 50
+        assert stats.model == "claude-opus-4-6[1m]"
+        assert stats.latest_context == 200 + 600 + 50 + 100
+
+    def test_returns_empty_stats_when_missing(self, monkeypatch):
+        monkeypatch.setattr(core.paths, "find_transcript", lambda sid: None)
+        stats = core.parse_transcript("nope")
+        assert stats.assistant_turns == 0
+        assert stats.latest_context == 0

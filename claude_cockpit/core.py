@@ -86,3 +86,76 @@ def zone_for(pct: float) -> Zone:
     if pct < r:
         return "orange"
     return "red"
+
+
+def parse_transcript(session_id: str) -> TranscriptStats:
+    """Walk a session's JSONL transcript and return aggregate stats.
+
+    Malformed JSON lines are skipped silently (Claude Code transcripts can have
+    partial writes mid-rotation). Returns zeroed TranscriptStats if the transcript
+    file is missing.
+    """
+    path = paths.find_transcript(session_id)
+    if path is None or not path.exists():
+        return TranscriptStats()
+
+    input_t = output_t = cache_r = cache_w = 0
+    a_turns = u_turns = 0
+    model = "unknown"
+    last_activity = ""
+    last_usage: dict = {}
+
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+
+                t = msg.get("type", "")
+                ts = msg.get("timestamp", "")
+
+                if t == "user":
+                    u_turns += 1
+                    if ts:
+                        last_activity = ts
+                elif t == "assistant":
+                    a_turns += 1
+                    if ts:
+                        last_activity = ts
+                    inner = msg.get("message", {})
+                    usage = inner.get("usage", {}) or {}
+                    if usage:
+                        input_t += usage.get("input_tokens", 0)
+                        output_t += usage.get("output_tokens", 0)
+                        cache_r += usage.get("cache_read_input_tokens", 0)
+                        cache_w += usage.get("cache_creation_input_tokens", 0)
+                        last_usage = usage
+                    m = inner.get("model", "")
+                    if m:
+                        model = m
+    except OSError:
+        return TranscriptStats()
+
+    latest = (
+        last_usage.get("input_tokens", 0)
+        + last_usage.get("cache_read_input_tokens", 0)
+        + last_usage.get("cache_creation_input_tokens", 0)
+        + last_usage.get("output_tokens", 0)
+    )
+
+    return TranscriptStats(
+        input_tokens=input_t,
+        output_tokens=output_t,
+        cache_read_tokens=cache_r,
+        cache_creation_tokens=cache_w,
+        assistant_turns=a_turns,
+        user_turns=u_turns,
+        model=model,
+        last_activity=last_activity,
+        latest_context=latest,
+    )
